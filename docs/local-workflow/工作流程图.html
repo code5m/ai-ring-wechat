@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 响铃 · 公众号工作流程</title>
+<style>
+:root{color-scheme:dark;--bg:#080f1c;--card:#111e32;--line:#2a3c56;--text:#ecf2fc;--muted:#a5b6cd;--blue:#82b9ff;--green:#77dfbb;--amber:#ffd08a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1260px;margin:auto;padding:48px 28px}header small{letter-spacing:3px;color:var(--blue)}h1{font-size:clamp(28px,4vw,46px);line-height:1.25;margin:14px 0}h2{font-size:23px;margin:0 0 14px}p{margin:8px 0;color:var(--muted)}a{color:var(--blue);text-underline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}nav a{border:1px solid var(--line);border-radius:10px;padding:8px 16px;text-decoration:none}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0}.stat{background:var(--card);padding:18px 22px;border-radius:14px}.stat strong{font-size:30px;display:block}.stat span{color:var(--muted);font-size:14px}.notice{padding:18px 22px;border:1px solid #715537;background:#291f15;border-radius:12px;color:var(--amber);margin:24px 0}.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:22px;margin:30px 0 16px}.node{position:relative;border:1px solid var(--line);background:var(--card);border-radius:15px;padding:20px 16px;text-decoration:none;color:var(--text)}.node:not(:last-child):after{content:'→';position:absolute;right:-20px;top:48%;color:var(--blue)}.node b{display:block;font-size:19px;margin:12px 0 6px}.node p{font-size:14px;line-height:1.6}.num{color:var(--blue);font-size:13px;letter-spacing:2px}.tag{display:inline-block;margin-top:14px;font-size:12px;color:var(--green);background:#14352e;border-radius:20px;padding:2px 10px}.pending{color:var(--amber);background:#3c2c18}.branch{border-left:3px solid var(--blue);padding:12px 18px;margin:20px 0 36px;color:var(--muted);background:#0e192b}.details{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.detail{scroll-margin-top:20px;border:1px solid var(--line);border-radius:15px;padding:24px;background:var(--card)}.detail h2{font-size:21px}.label{color:var(--blue);font-size:12px;letter-spacing:2px;margin-top:20px}.detail ul{padding-left:20px;color:var(--muted);margin:8px 0}.path{font-family:ui-monospace,monospace;color:var(--green);overflow-wrap:anywhere}.gate{margin-top:20px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--green)}details{margin-top:18px}summary{cursor:pointer;color:var(--blue)}.footer{margin-top:32px;padding-top:24px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}.legend{font-size:14px;color:var(--muted)}a:hover{filter:brightness(1.2)}a:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:4px}@media(max-width:950px){.flow{grid-template-columns:1fr}.node:not(:last-child):after{content:'↓';right:50%;top:auto;bottom:-25px}.details{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){main{padding:28px 18px}.details,.stats{grid-template-columns:1fr}.stat strong{display:inline;margin-right:14px}}@media print{body{background:white;color:#142238}main{padding:10px}.node,.detail,.stat,.branch,.notice{background:white;color:#142238;break-inside:avoid}p,ul,.legend,.footer,.branch{color:#415068!important}a,.num,.label{color:#234f80}.details{grid-template-columns:repeat(2,1fr)}nav{display:none}.flow{grid-template-columns:repeat(5,1fr)}.node:not(:last-child):after{content:'→';right:-20px;top:48%;bottom:auto}.tag,.gate,.path{color:#176249}}
+
+#ring-flow{--muted-foreground:#a5b6cd;--foreground:#ecf2fc;--viz-series-1:#82b9ff;margin:32px 0}
+#ring-flow .btn{font:inherit;white-space:normal;max-width:100%;padding:12px 18px;background:#152a45;color:#ecf2fc;border:1px solid #3c5476;border-radius:10px;cursor:pointer}
+#ring-flow .btn[aria-pressed="true"]{background:#c8e0ff;color:#101e33}
+#ring-flow .btn:focus-visible{outline:3px solid #82b9ff;outline-offset:4px}
+#ring-flow .table{width:100%;border-collapse:collapse;text-align:left}
+#ring-flow th,#ring-flow td{padding:14px 10px;border-bottom:1px solid #2a3c56;vertical-align:top}
+#ring-flow .text-small{font-size:14px;color:#a5b6cd;margin-top:18px}
+#ring-flow hr{border:0;border-top:1px solid #2a3c56;width:100%}
+@media print{#ring-flow{--foreground:#142238;--muted-foreground:#415068}#ring-flow .btn{background:white;color:#142238}#ring-flow .table{color:#142238}}
+</style></head><body><main>
+<header><small>AI RING / LOCAL WORKSPACE</small><h1>从原包到微信草稿，一张图看清</h1><p>原稿保留 · 修订另存 · 微信读回后才算入箱</p><nav><a href="02_预览/index.html">打开文章预览器 ↗</a><a href="交接说明.md">查看完整交接说明</a><a href="#revision">如何另存修订稿 ↓</a></nav></header>
+<section class="stats" aria-label="本批次记录"><div class="stat"><strong>8 份</strong><span>已下载原包 · 6 篇完整稿 + 2 份待补核</span></div><div class="stat"><strong>6 + 1</strong><span>有预览记录 · 6 篇原稿 + 1 篇修订稿</span></div><div class="stat"><strong>0 篇</strong><span>本批次已微信读回 · 非全草稿箱数量</span></div></section>
+<div class="notice"><strong>当前停在：待微信同步。</strong>本地预览已有通过记录；微信自动写入通道尚未打通。文件库自动下载在上次检查中也不可用。以上为已有记录，不是实时在线状态。</div>
+<div id="ring-flow">
+<style>
+#ring-flow .flow-stack{display:grid;gap:10px;text-align:center;padding:16px 0}#ring-flow .fork{display:grid;grid-template-columns:1fr 1.6fr;gap:20px;align-items:start}#ring-flow .lane{display:grid;gap:10px;justify-items:center}#ring-flow .arrow{color:var(--muted-foreground)}#ring-flow .loop-mark{color:var(--foreground);border-left:2px solid var(--viz-series-1);padding:8px 12px}#ring-flow .rule-text{overflow-wrap:anywhere}#ring-flow table th{width:25%}@media(max-width:480px){#ring-flow .fork{grid-template-columns:1fr}#ring-flow .lane{padding-bottom:12px}}
+</style>
+<h2>修订后必须复验，不能直接同步</h2>
+<div class="flow-stack" aria-label="公众号草稿流程与修订回路">
+<div><button type="button" class="btn" data-step="download">01 下载原包</button></div>
+<div class="arrow">↓ 完整包与来源校验通过</div>
+<div><button type="button" class="btn" data-step="preview">02 手机预览 · 390px</button></div>
+<div class="arrow">↓ 是否需要修改？</div>
+<div class="fork">
+<div class="lane"><span>无需修改且预览通过</span><span class="arrow">↓</span><span>保留已验收原版</span><span class="arrow">↓ 进入同步前检查</span></div>
+<div class="lane"><span>需要修改 / 预览未通过</span><span class="arrow">↓</span><button type="button" class="btn" data-step="revision" aria-pressed="true">03 另存修订稿</button><span class="arrow">↓ 每次修改都要重验</span><button type="button" class="btn" data-step="recheck">02 再次预览 · 修订版复验</button><div class="loop-mark">未通过 ↺ 返回 03 继续修订<br>通过 ↓ 进入同步前检查</div></div>
+</div>
+<hr>
+<div><button type="button" class="btn" data-step="gate">同步前检查：最终版本通过 + 账号正确 + 通道可用 + 已查重</button></div>
+<div class="arrow">↓ 全部满足；否则保留待办</div>
+<div><button type="button" class="btn" data-step="sync">04 先同步一篇微信草稿</button></div>
+<div class="arrow">↓ 使用返回的草稿 ID</div>
+<div><button type="button" class="btn" data-step="verify">05 微信读回验收</button></div>
+<div class="loop-mark">一致 → 保存回执 → 继续其余已验收稿件<br>不一致 / 结果不明 → 查重、读回、定位 → 不盲重试</div>
+</div>
+<hr>
+<section aria-live="polite"><h3 id="rule-title">03 另存修订稿</h3><table class="table"><tbody id="rule-body"></tbody></table></section>
+<div class="text-small">状态快照：6 篇完整原稿 + 1 篇修订稿已有本地预览记录；本批次微信读回 0 篇。非实时状态；此图仅供查看，不执行下载或写入。</div>
+<script>
+(()=>{
+const root=document.getElementById('ring-flow');
+const rules={
+download:{title:'01 下载原包',rows:[['输入','产稿任务中真实存在的原始 ZIP、原帖 ID 或日报日期及生产端交接回执。'],['操作','按原帖 / 事件 / 日报日期查重；核对文件名、字节数、SHA-256；保留原包，禁止覆盖。'],['完整标准','_FULL.zip：article_clean.html、cover_2400x1020.png、body_1.png 至 body_4.png。封面尺寸 2400×1020，正文图序一致。'],['输出','01_原包/：原始 ZIP。部分稿、缺图稿、待核稿留待办，不改名冒充完整稿。'],['当前限制','2026-12-01 文件库 prepare_materialize 不可用，未完成当前会话在线下载。下载脚本还有同 ID 覆盖等未修问题，不能当作已可靠自动收稿。']]},
+preview:{title:'02 本地手机预览',rows:[['输入','通过来源与完整性检查的原包；prepare_preview.py 生成项目 JSON 和 intake 校验记录。'],['操作','打开 V2，导入该稿 JSON；设置 390px，开启封面，逐段检查全文。'],['验收','标题与稿件一致；封面及 4 张正文图正常显示且顺序正确；首屏可读、间距合理、无横向溢出。'],['证据','02_预览/：项目 JSON、intake、预览核对记录和截图。intake 只是原包校验，不是浏览器验收。'],['下一步','无须修改且通过 → 同步前检查；需修改或不通过 → 03。无法确认的项目不得标通过。']]},
+revision:{title:'03 另存修订稿',rows:[['输入','已知来源的原版项目，以及明确的修改要求。'],['操作','导入原项目 → 修改标题 / 正文 / 图片 → 导出 JSON → 手动另存到新的修订子目录。导出不会自动写入指定目录。'],['保留规则','原 ZIP、原 JSON 均不覆盖；记录原包名 / 哈希、修订版本和具体改动。只改需要改的内容。'],['脚本边界','--remove-trailing-seo 只删除文末明确的编辑用“搜索关键词”。不适用于一般改写；现有哈萨比斯示例只删此备注。'],['输出','03_修订/稿件代号/：修订项目、修改说明、对应原稿信息及后续复验记录。'],['必须下一步','返回 02，重新导入刚导出的修订 JSON 复验。另存成功不等于预览通过，也不等于微信入箱。']]},
+recheck:{title:'02 修订版再次预览 · 不可跳过',rows:[['输入','03 刚另存的最终修订 JSON，不能拿旧版本预览代替。'],['操作','重新导入修订版；390px 查看全文；核对改动确实生效，未误删内容。'],['必查','标题、封面、正文完整性、4 张图的顺序与显示、首屏、段间距、横向溢出。换图后更新对应素材记录。'],['证据','检查记录和截图必须对应这一修订版本；旧版通过记录不能沿用到新版本。'],['通过后','冻结本次待同步版本，进入同步前检查。若再修改任何内容，则重新复验。'],['失败时','↺ 返回 03 继续另存修订，再回到 02。未通过禁止进入 04。']]},
+gate:{title:'同步前检查 · 四项都要满足',rows:[['版本','实际准备同步的最终版本已完成本地预览验收；不能用旧版通过证明新版。'],['账号','确认目标公众号为 AI 响铃；不能从本地配置或历史记录推断当前登录账号。'],['通道','确认授权及同通道出口白名单；网络受阻保留待办，不绕过限制，不换机器试写。'],['查重','按原帖 ID、日报日期及标题核对已有草稿；结果不明先查询，禁止盲目重复创建。'],['限制','当前交接记录为待微信入箱，尚无可用自动写入通道。本机配置检查通过不等于接口可用。']]},
+sync:{title:'04 同步微信草稿',rows:[['前提','同步前检查全部通过；只处理完整、已验收的最终版本。'],['操作','先同步一篇，保留真实返回的草稿 ID；立即进入 05 验收。'],['批量规则','首篇从微信读回且核对成功后，再处理其余完整稿；每篇均需要回执。'],['失败处理','明确失败：记录待办；超时或结果不明：先查重和读回，不直接重发。'],['边界','保存草稿，不公开发布；不把密钥、令牌、敏感传输链接写进回执或聊天。']]},
+verify:{title:'05 微信读回验收',rows:[['操作','从同一公众号按新草稿 ID 读取微信实际保存的内容。'],['比对','对照最终验收版本，逐项核对标题、完整正文、封面和正文图片顺序。接口成功提示不能代替内容核对。'],['通过','04_草稿回执/ 保存必要稿件标识、草稿 ID、核对时间和核验结果；台账记“已微信读回”。'],['不通过','不标完成；检查实际草稿和本地版本。如果要修改内容，返回 03 → 02 复验后再按查重结果处理。'],['停止位置','流程到草稿验收结束，不含公开发布。本批次 0 篇读回不代表整个公众号草稿箱为空。']]}
+};
+function show(key,persist=false){if(!rules[key])key='revision';const r=rules[key];root.querySelector('#rule-title').textContent=r.title;const body=root.querySelector('#rule-body');body.replaceChildren();for(const [label,text]of r.rows){const tr=document.createElement('tr'),th=document.createElement('th'),td=document.createElement('td');th.scope='row';th.textContent=label;td.className='rule-text';td.textContent=text;tr.append(th,td);body.append(tr)}root.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.step===key)));if(persist&&window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{selectedStep:key},privateContent:null}).catch(()=>{});}
+root.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.step,true)));
+show(window.openai?.widgetState?.modelContent?.selectedStep||'revision');
+window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState;if(s)show(s.modelContent?.selectedStep||'revision')});
+})();
+</script>
+</div>
+
+<h2 style="margin-top:36px">各阶段操作备查</h2>
+<section class="details">
+<article class="detail" id="download"><h2>01 下载原包</h2><p>从产稿任务的文件库获取原始 ZIP。</p><div class="label">操作</div><ul><li>按原帖 ID、事件或日报日期查重。</li><li>核对包名、字节数和 SHA-256。</li><li>标准完整包包括正文 HTML、封面及 4 张正文图。</li><li>原包只增加，不覆盖已有文件。</li></ul><div class="label">保存位置</div><div class="path">01_原包/</div><div class="gate">通过条件：来源确认、内容齐全、校验一致。</div><details><summary>下载工具的现状</summary><p>工具/Library 中的 Python 脚本需要文件库查询结果和授权，不是双击即用的自动收稿程序。2026-12-01 检查未找到可用的 prepare_materialize 能力；已有审查发现同 ID 覆盖等问题，尚未修复。</p><a href="04_草稿回执/下载代码审查-20261201/审查报告.md">查看下载审查报告</a></details></article>
+<article class="detail" id="preview"><h2>02 本地手机预览</h2><p>将完整 ZIP 转成预览项目，再看实际排版。</p><div class="label">操作</div><ul><li>使用 prepare_preview.py 生成项目 JSON。</li><li>打开 V2 预览器，导入该 JSON。</li><li>切到 390px，并开启封面显示。</li><li>检查标题、首屏、图序、段间距及横向滚动。</li></ul><div class="label">保存位置</div><div class="path">02_预览/</div><div class="gate">通过条件：图片可见、顺序正确、无横向溢出，并保存检查记录。</div><details><summary>如何查看现有样稿</summary><p>打开预览器后，选择同目录的 demis-original.json。预览结果只是本机模拟，不代表微信排版已经验收。</p><a href="02_预览/index.html">打开 V2 预览器</a></details></article>
+<article class="detail" id="revision"><h2>03 另存修订稿</h2><p>保留原稿，生成一份可追溯的新版本。</p><div class="label">操作</div><ul><li>导入原项目，按需要修改标题、正文或图片。</li><li>导出项目，手动保存到新的修订目录。</li><li>记录“来自哪份原稿、改了什么”。</li><li>重新导入修订版，回到第 2 步复验。</li></ul><div class="label">保存位置</div><div class="path">03_修订/稿件代号/</div><div class="gate">通过条件：原稿未覆盖，修订内容明确，重新预览通过。</div><details open><summary>已有例子：哈萨比斯稿</summary><p>只删除文末编辑用“搜索关键词”；标题、正文内容、封面和 4 张正文图保留。脚本的 --remove-trailing-seo 只适用于这种特定修改，其他修改在预览器另存。</p><p>现有目录：<span class="path">03_修订/demis-revised/</span></p></details></article>
+<article class="detail" id="sync"><h2>04 同步微信草稿</h2><p>本地验收后，先用一篇验证真实通道。</p><div class="label">操作</div><ul><li>确认通道可用、账号是 AI 响铃。</li><li>确认同通道出口符合微信白名单要求。</li><li>按原帖 ID、日报日期和标题再次查重。</li><li>写入一篇草稿，取得草稿 ID，进入第 5 步。</li></ul><div class="label">当前状态</div><div class="path">待微信入箱</div><div class="gate">继续条件：第一篇读回验收通过，才处理其他完整稿。</div><details><summary>失败时怎么处理</summary><p>网络不可用则记录待同步；写入结果不明确时先查询草稿，避免重复创建。配置检查通过不等于已经写入。</p></details></article>
+<article class="detail" id="verify"><h2>05 微信读回验收</h2><p>从同一账号读取新草稿，确认微信实际保存的内容。</p><div class="label">核对项目</div><ul><li>标题与最终确认版本一致。</li><li>正文完整，修订内容正确。</li><li>封面正确，正文图片顺序一致。</li><li>保存稿件标识、草稿 ID、核对时间与结果。</li></ul><div class="label">保存位置</div><div class="path">04_草稿回执/</div><div class="gate">完成条件：真实读回核对成功，标记“已微信读回”。</div></article>
+<article class="detail"><h2>日常接手看这里</h2><p>按稿件分别记录状态，不用一个“完成”代替所有步骤。</p><div class="label">状态顺序</div><ul><li>原包已下载</li><li>本地预览通过 / 待修订</li><li>待微信入箱</li><li>已微信读回</li></ul><div class="label">交接记录中的值班时间</div><p>北京时间 07:00 / 11:00 / 17:00 / 21:00。Ubuntu 不在线时登记待办，不转云。</p><div class="gate">流程到草稿验收结束，不包含公开发布。</div></article>
+</section>
+<section id="detailed-rules" style="margin-top:36px"><h2>详细规则 · 理解、优化与改造</h2><p>v1 · 2026-12-02。点击查看各步骤与各项目的职责、操作边界、已知问题和改造验收。</p><nav><a href="规则文档/v1-20261202/download.html">01 下载原包</a><a href="规则文档/v1-20261202/preview.html">02 本地手机预览</a><a href="规则文档/v1-20261202/revision.html">03 另存修订稿</a><a href="规则文档/v1-20261202/recheck.html">02 修订版再次预览 · 不可跳过</a><a href="规则文档/v1-20261202/gate.html">同步前检查 · 四项都要满足</a><a href="规则文档/v1-20261202/sync.html">04 同步微信草稿</a><a href="规则文档/v1-20261202/verify.html">05 微信读回验收</a><a href="规则文档/v1-20261202/project-workbench.html">项目：公众号本地工作台</a><a href="规则文档/v1-20261202/project-v2.html">项目：微信公众号文章预览 V2</a><a href="规则文档/v1-20261202/project-library.html">项目：文件库下载工具</a><a href="规则文档/v1-20261202/project-wechat.html">项目：微信诊断与草稿通道</a><a href="规则文档/v1-20261202/project-content.html">项目：ai-ring-wechat 内容仓库</a><a href="规则文档/v1-20261202/project-resetwatch.html">项目：tibo-reset-watch / ResetWatch</a><a href="规则文档/v1-20261202/project-schedule.html">项目：定时任务与台账</a></nav></section><footer class="footer">整理日期：2026-12-02（北京时间） · 依据本地交接说明、状态文件及 2026-12-01 下载审查。<br>这是离线流程说明，不会自动下载、修改稿件、同步微信或刷新状态。可用浏览器“打印”保存为 PDF。</footer>
+</main></body></html>
