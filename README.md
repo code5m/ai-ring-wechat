@@ -80,3 +80,18 @@ python3 scripts/manage.py record-published --help
 网站和 App 仍按实际进度表述。未提供真实群二维码前，文末使用“给公众号发：交流”的意向入口，不承诺自动回复或自动进群。
 
 仓库建立与首次提交说明见 [仓库初始化](docs/repository-setup.md)。
+
+
+## 三种独立本地运行版本（2026-12-02）
+
+- [Java](java/README.md)（JDK 17+，无第三方依赖）
+- [Rust](rust/README.md)（Cargo）
+- [Shell](shell/README.md)（Linux Bash）
+
+统一使用 [运行契约](docs/runtime-contract.md)，源码独立实现收稿、完整性检查、版本保留、390px 本地预览入口和同步前证据校验。现有文章、流程图和历史记录不改动；本版不自动登录、写草稿或公开发布。
+
+离线测试入口（先按各版 README 构建）：
+
+```bash
+python3 tests/smoke.py bash shell/ai-ring.sh --next java -cp java/out AiRing --next rust/target/debug/ai-ring-wechat
+```
