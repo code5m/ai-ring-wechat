@@ -4,6 +4,8 @@ export LC_ALL=C
 umask 077
 limit=33554432
 names=(article_clean.html cover_2400x1020.png body_1.png body_2.png body_3.png body_4.png)
+attachments=(article.md article_copy_offline.html cover_editable.html facts_sources.json)
+asset_names(){ local folder="$1" n; printf '%s\n' "${names[@]}"; for n in "${attachments[@]}"; do [[ ! -e "$folder/$n" ]] || printf '%s\n' "$n"; done; }
 die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 digest(){ [[ "$1" =~ ^[0-9a-f]{64}$ ]] || die 'invalid SHA-256'; }
 regular(){ [[ -f "$1" && ! -L "$1" ]] || die "missing/non-regular file: $1"; }
@@ -27,13 +29,18 @@ unpack(){
   bounded "$a" "$limit"
   # All names are fixed and flat. Never let unzip select destination paths.
   unzip -Z1 "$a" > "$out/.names" || die 'invalid ZIP'
-  [[ "$(printf '%s\n' "$(<"$out/.names")" | sort)" == "$(printf '%s\n' article_clean.html cover_2400x1020.png body_1.png body_2.png body_3.png body_4.png | sort)" ]] || die 'unexpected/duplicate ZIP members'
-  [[ "$(wc -l < "$out/.names")" -eq 6 ]] || die 'expected six ZIP members'
+  mapfile -t entries < "$out/.names"
+  [[ "${#entries[@]}" -ge 6 && "${#entries[@]}" -le 10 ]] || die 'expected six required assets and supported attachments'
+  [[ "$(printf '%s\n' "${entries[@]}" | sort | uniq -d)" == '' ]] || die 'duplicate ZIP members'
+  for n in "${entries[@]}"; do
+    case "$n" in article_clean.html|cover_2400x1020.png|body_[1-4].png|article.md|article_copy_offline.html|cover_editable.html|facts_sources.json) ;; *) die 'unexpected ZIP member';; esac
+  done
+  for n in "${names[@]}"; do printf '%s\n' "${entries[@]}" | grep -Fxq -- "$n" || die 'missing ZIP member'; done
   rm -- "$out/.names"
-  for n in article_clean.html cover_2400x1020.png body_1.png body_2.png body_3.png body_4.png; do
+  for n in "${entries[@]}"; do
     unzip -p "$a" "$n" | head -c "$((remain+1))" > "$out/$n" || die 'ZIP CRC/extraction/size failure'
     size=$(stat -c %s -- "$out/$n"); [[ "$size" -le "$remain" ]] || die 'uncompressed size limit'; remain=$((remain-size))
-    if [[ "$n" != article_clean.html ]]; then
+    if [[ "$n" == *.png ]]; then
       [[ "$size" -ge 33 ]] || die 'invalid PNG length'
       read -ra png <<< "$(od -An -v -tu1 -N24 -- "$out/$n" | tr '\n' ' ')"
       [[ "$(od -An -v -tx1 -N16 -- "$out/$n" | tr -d ' \n')" == 89504e470d0a1a0a0000000d49484452 ]] || die 'invalid PNG signature/IHDR'
@@ -60,8 +67,9 @@ verify(){
   check=$(mktemp -d); (
     trap 'rm -rf -- "$check"' EXIT
     unpack "$v/archive.zip" "$check"
-    for n in article_clean.html cover_2400x1020.png body_1.png body_2.png body_3.png body_4.png; do bounded "$v/$n" "$limit"; cmp -s -- "$v/$n" "$check/$n" || die "asset mismatch: $n"; done
-    bounded "$v/manifest.sha256" 4096; (cd "$check"; manifest article_clean.html cover_2400x1020.png body_1.png body_2.png body_3.png body_4.png) | cmp -s - "$v/manifest.sha256" || die 'manifest mismatch'
+    local -a assets; mapfile -t assets < <(asset_names "$check")
+    for n in "${assets[@]}"; do bounded "$v/$n" "$limit"; cmp -s -- "$v/$n" "$check/$n" || die "asset mismatch: $n"; done
+    bounded "$v/manifest.sha256" 4096; (cd "$check"; manifest "${assets[@]}") | cmp -s - "$v/manifest.sha256" || die 'manifest mismatch'
     bounded "$v/preview.html" 8192; preview | cmp -s - "$v/preview.html" || die 'preview mismatch'
     bounded "$v/parent.txt" 128; prev=$(cat -- "$v/parent.txt"); printf '%s\n' "$prev" | cmp -s - "$v/parent.txt" || die 'invalid lineage'
     if [[ "$prev" != - ]]; then digest "$prev"; [[ "$prev" != "$h" ]] || die 'self parent'; dir "$src/$prev" no; fi
@@ -77,7 +85,8 @@ ingest(){
   tmp=$(mktemp -d "$src/.stage-XXXXXXXX")
   head -c "$((limit+1))" -- "$input" > "$tmp/archive.zip"; bounded "$tmp/archive.zip" "$limit"; [[ "$(sha "$tmp/archive.zip")" == "$h" ]] || die 'input changed during copy'
   unpack "$tmp/archive.zip" "$tmp"
-  (cd "$tmp"; manifest article_clean.html cover_2400x1020.png body_1.png body_2.png body_3.png body_4.png > manifest.sha256)
+  local -a assets; mapfile -t assets < <(asset_names "$tmp")
+  (cd "$tmp"; manifest "${assets[@]}" > manifest.sha256)
   printf '%s\n' "$previous" > "$tmp/parent.txt"; preview > "$tmp/preview.html"
   [[ ! -e "$v" && ! -L "$v" ]] || die 'destination exists'
   mv -T -- "$tmp" "$v"; tmp=; printf '%s\n' "$v"
@@ -88,8 +97,18 @@ gate(){
   { printf '%s\n' "sha256=$h" "screenshot_sha256=$(sha "$screenshot")" 'viewport=390' 'title=pass' 'body=pass' 'cover=pass' 'image_order=pass' 'layout=pass' 'account=AI响铃' 'auth=pass' 'whitelist=pass' 'duplicate=clear'; } | sort | cmp -s - <(sort -- "$evidence") || die 'evidence missing, stale or inconsistent'
   printf '%s\n' 'EVIDENCE_VALID_ONLY: external assertions checked; no WeChat write/readback'
 }
+source "$(dirname -- "${BASH_SOURCE[0]}")/project.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/download.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/wechat.sh"
 [[ "$#" -ge 4 ]] || die 'usage: ingest ROOT SOURCE ZIP SHA [PARENT_SHA] | verify/preview ROOT SOURCE SHA | gate ROOT SOURCE SHA EVIDENCE SCREENSHOT'
 case "$1" in
+  wechat-check) [[ "$#" -eq 4 ]] || die 'wechat-check ROOT SOURCE SHA'; source_dir "$2" "$3" no; wechat_check "$4";;
+  wechat-inventory) [[ "$#" -eq 4 ]] || die 'wechat-inventory ROOT SOURCE SHA'; source_dir "$2" "$3" no; wechat_check "$4" yes;;
+  wechat-duplicate-scan) [[ "$#" -eq 6 ]] || die 'wechat-duplicate-scan ROOT SOURCE SHA INVENTORY PROJECT'; source_dir "$2" "$3" no; wechat_duplicate_scan "$4" "$5" "$6";;
+  wechat-intent) [[ "$#" -eq 5 ]] || die 'wechat-intent ROOT SOURCE SHA PROJECT'; source_dir "$2" "$3" no; wechat_intent "$4" "$5";;
+  wechat-create) [[ "$#" -eq 7 ]] || die 'wechat-create ROOT SOURCE SHA PROJECT INVENTORY DUPLICATE'; source_dir "$2" "$3" no; wechat_create "$4" "$5" "$6" "$7";;
+  download) [[ "$#" -eq 4 ]] || die 'download ROOT SOURCE REQUEST.json'; source_dir "$2" "$3" yes; download "$4";;
+  project-export|project-import) [[ "$#" -eq 5 ]] || die 'invalid project arguments'; source_dir "$2" "$3" no; if [[ "$1" == project-export ]]; then project_export "$4" "$5"; else project_import "$4" "$5"; fi;;
   ingest) [[ "$#" -eq 5 || "$#" -eq 6 ]] || die 'invalid ingest arguments'; source_dir "$2" "$3" yes; previous=-; if [[ "$#" -eq 6 ]]; then previous="$6"; fi; ingest "$4" "$5" "$previous";;
   verify|preview) [[ "$#" -eq 4 ]] || die 'invalid arguments'; source_dir "$2" "$3" no; verify "$4"; if [[ "$1" == preview ]]; then printf '%s\n' "$src/$4/preview.html"; else printf 'VERIFIED %s\n' "$src/$4"; fi;;
   gate) [[ "$#" -eq 6 ]] || die 'invalid gate arguments'; source_dir "$2" "$3" no; gate "$4" "$5" "$6";;

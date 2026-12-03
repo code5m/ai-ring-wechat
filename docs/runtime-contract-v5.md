@@ -1,0 +1,35 @@
+# 三语言运行协议 V5
+
+日期：2026-12-03；模型：GPT-6；本版在 V4 基础上新增只读草稿清单。其他规则继续见 [V4](runtime-contract-v4.md)。
+
+## 草稿分页读取
+
+三语言命令均为 `wechat-inventory ROOT SOURCE SHA`，凭据与 `wechat-check` 相同。先验证原包和账号，再按每页 20 条读取 `draft/batchget`，保留每条草稿的完整 `news_item`，包括多文章草稿。
+
+读取上限 2000 条；超限直接失败。每页验证总数、实际条数、media_id 唯一性、文章标题和正文，最后再次核对总数。中途失败、空页、重复 media_id 或总数变化均不保存成功回执。
+
+回执沿用 `wechat-checks/SHA/`，状态为 `wechat-inventory-read`，`drafts` 为清单，`duplicate_verdict=not_evaluated`，`write_performed=false`。清单包含私有草稿正文，应保存在私有工作目录，不提交 GitHub。
+
+总数一致不能证明读取期间没有人编辑草稿，也不能证明同数量替换没有发生。该清单仅作读取记录；真正创建前仍需重新查重，且不能把此状态当成重复检查通过或允许写入的凭证。
+
+## 验证
+
+2026-12-03，Java Maven 打包和 Rust locked 构建通过。显式真实只读测试 `tests/wechat_live.py --inventory` 在 Java / Rust / Shell 均读取 49 条草稿（3 页），media_id 唯一性与回执数量一致，缺失凭据负例通过。没有调用上传、创建、修改或发布接口。
+
+分页异常分支尚未完成可重复的故障注入测试。重复候选判定、写入前持久化台账、单篇草稿写入和读回仍待完成。
+
+## 重复候选判定
+
+`wechat-duplicate-scan ROOT SOURCE SHA INVENTORY PROJECT.json` 读取已经完成的 `wechat-inventory` 回执和 V2 项目 JSON，按标题、非空 `sourceUrl` 精确比较，输出 `no-exact-match` 或 `duplicate-candidates`。候选会列出 media_id、标题和命中原因；它不做语义相似判断，也不允许把候选直接当作安全写入结论。写入前必须重新读取远端清单。
+
+三语言均已用真实 49 条草稿清单和导出的项目 JSON 完成本地交叉验证，结果为 0 个候选，没有触发微信写操作。下一步是把该判定接到账本、上传和单篇写入恢复流程。
+
+## 写入前台账
+
+`wechat-intent ROOT SOURCE SHA PROJECT.json` 在 `SOURCE/wechat-ledger/` 创建 `state=pending` 的不可覆盖意图记录，绑定原包 SHA 和标题，且明确 `write_performed=false`、`outcome_unknown=false`。它是后续写入的前置记录，不是微信成功回执；实际上传、`draft/add`、超时恢复和读回尚未接入。
+
+## 草稿写入
+
+`wechat-create ROOT SOURCE SHA PROJECT.json INVENTORY.json DUPLICATE.json` 强制要求同一 SHA 的分页清单和 `no-exact-match` 判定。Java、Rust、Shell 均已接入封面/正文素材上传、`draft/add` 和 `draft/get` 标题正文读回校验；Shell 通过 ffmpeg 将 PNG 封面转为 JPEG，Java 具备内置 PNG→JPEG 转换，Rust 当前保留原图上传并需在真实账号前补齐同等缩略图转换。创建超时不得自动重试。
+
+2026-12-03 已在 AI响铃真实账号执行一次 Java 写入验收：首次创建返回后读回严格内容片段比较失败，未自动重试；随后重新分页发现总数由 49 变为 50，定位新 media_id，并通过 `wechat-recover` 重新 `draft/get`，标题和正文非空校验通过，生成 `recovered-readback-verified` 台账。没有调用发布接口。Rust/Shell 的真实写入仍只完成构建，未再次创建。

@@ -2,10 +2,14 @@ use std::{collections::{BTreeMap, BTreeSet}, env, error::Error, fs::{self,File},
 use sha2::{Digest,Sha256};
 use regex::Regex;
 use zip::ZipArchive;
+mod project;
+mod download;
+mod wechat;
 
 type Result<T> = std::result::Result<T,Box<dyn Error>>;
 const LIMIT:usize=32*1024*1024;
 const NAMES:[&str;6]=["article_clean.html","cover_2400x1020.png","body_1.png","body_2.png","body_3.png","body_4.png"];
+const ATTACHMENTS:[&str;4]=["article.md","article_copy_offline.html","cover_editable.html","facts_sources.json"];
 const PREVIEW:&str="<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>AI响铃 · 390px 本地预览</title><style>body{margin:0;background:#eee;font-family:sans-serif}main{width:390px;max-width:100%;margin:auto;background:#fff}img{width:100%;display:block}iframe{width:100%;height:1200px;border:0}p{padding:12px;font-size:13px}</style><main><p>本地预览 · 请检查全文、标题、封面、图序和横向溢出；此页面不是微信读回证据。</p><img src=\"cover_2400x1020.png\" alt=\"封面\"><iframe sandbox=\"\" referrerpolicy=\"no-referrer\" src=\"article_clean.html\" title=\"正文预览\"></iframe></main></html>\n";
 const GATE:[&str;10]=["viewport=390","title=pass","body=pass","cover=pass","image_order=pass","layout=pass","account=AI响铃","auth=pass","whitelist=pass","duplicate=clear"];
 fn require(ok:bool,message:&str)->Result<()> {if ok {Ok(())}else{Err(io::Error::new(io::ErrorKind::InvalidData,message).into())}}
@@ -23,17 +27,17 @@ fn source(root:&str,id:&str,create:bool)->Result<PathBuf>{
 }
 fn unpack(archive:&Path)->Result<BTreeMap<String,Vec<u8>>>{
     let mut zip=ZipArchive::new(File::open(archive)?)?;
-    require(zip.len()==NAMES.len(),"expected exactly six ZIP members")?;
+    require(zip.len()>=NAMES.len()&&zip.len()<=NAMES.len()+ATTACHMENTS.len(),"expected six required assets and supported attachments")?;
     let mut out=BTreeMap::new();let mut total=0usize;
     for i in 0..zip.len(){
         let mut f=zip.by_index(i)?;let n=f.name().to_owned();
-        require(NAMES.contains(&n.as_str())&&!f.is_dir()&&!out.contains_key(&n),"unexpected/duplicate ZIP member")?;
+        require((NAMES.contains(&n.as_str())||ATTACHMENTS.contains(&n.as_str()))&&!f.is_dir()&&!out.contains_key(&n),"unexpected/duplicate ZIP member")?;
         if let Some(mode)=f.unix_mode(){require(mode&0o170000==0||mode&0o170000==0o100000,"non-regular ZIP member")?;}
         let size=f.size();require(size<=(LIMIT-total) as u64,"uncompressed size limit")?;
         let b=bounded(&mut f,LIMIT-total)?;require(b.len() as u64==size,"ZIP size mismatch")?;
         total+=b.len();out.insert(n,b);
     }
-    require(out.len()==NAMES.len(),"missing ZIP members")?;
+    require(NAMES.iter().all(|n|out.contains_key(*n)),"missing ZIP members")?;
     for (i,n) in NAMES.iter().enumerate().skip(1){
         let b=&out[*n];require(b.len()>=33&&b[..8]==[137,80,78,71,13,10,26,10],"invalid PNG signature")?;
         require(b[8..16]==[0,0,0,13,73,72,68,82],"invalid PNG IHDR")?;
@@ -53,12 +57,13 @@ fn unpack(archive:&Path)->Result<BTreeMap<String,Vec<u8>>>{
     }
     require(i==NAMES.len(),"expected four body images")?;Ok(out)
 }
-fn manifest(m:&BTreeMap<String,Vec<u8>>)->String{NAMES.iter().map(|n|format!("{}  {}\n",sha(&m[*n]),n)).collect()}
+fn asset_names(m:&BTreeMap<String,Vec<u8>>)->Vec<&'static str>{NAMES.into_iter().chain(ATTACHMENTS.into_iter().filter(|n|m.contains_key(*n))).collect()}
+fn manifest(m:&BTreeMap<String,Vec<u8>>)->String{asset_names(m).iter().map(|n|format!("{}  {}\n",sha(&m[*n]),n)).collect()}
 fn verify(parent:&Path,hash:&str)->Result<PathBuf>{
     digest(hash)?;let p=dir(parent.join(hash),false)?;let a=p.join("archive.zip");
     require(sha(&read(&a,LIMIT)?)==hash,"archive SHA-256 mismatch")?;
     let m=unpack(&a)?;
-    for n in NAMES{require(read(&p.join(n),LIMIT)?==m[n],"asset mismatch")?;}
+    for n in asset_names(&m){require(read(&p.join(n),LIMIT)?==m[n],"asset mismatch")?;}
     require(read(&p.join("manifest.sha256"),4096)?==manifest(&m).as_bytes(),"manifest mismatch")?;
     require(read(&p.join("preview.html"),8192)?==PREVIEW.as_bytes(),"preview mismatch")?;
     let lineage=String::from_utf8(read(&p.join("parent.txt"),128)?)?;
@@ -80,7 +85,7 @@ fn ingest(parent:&Path,input:&Path,hash:&str,previous:&str)->Result<PathBuf>{
     let stage=parent.join(format!(".stage-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()));
     fs::create_dir(&stage)?;let _stage=Cleanup(stage.clone());
     put(&stage.join("archive.zip"),&data)?;let m=unpack(&stage.join("archive.zip"))?;
-    for n in NAMES{put(&stage.join(n),&m[n])?;}
+    for n in asset_names(&m){put(&stage.join(n),&m[n])?;}
     put(&stage.join("manifest.sha256"),manifest(&m).as_bytes())?;
     put(&stage.join("parent.txt"),format!("{}\n",previous).as_bytes())?;
     put(&stage.join("preview.html"),PREVIEW.as_bytes())?;fs::rename(&stage,&dest)?;Ok(dest)
@@ -95,6 +100,13 @@ fn gate(hash:&str,evidence:&Path,screenshot:&Path)->Result<()>{
 fn run(a:Vec<String>)->Result<()>{
     require(a.len()>=4,"usage: ingest ROOT SOURCE ZIP SHA [PARENT_SHA] | verify/preview ROOT SOURCE SHA | gate ROOT SOURCE SHA EVIDENCE SCREENSHOT")?;
     match a[0].as_str(){
+        "wechat-check"|"wechat-inventory"=>{require(a.len()==4,"wechat-check/wechat-inventory ROOT SOURCE SHA")?;let p=wechat::check(&source(&a[1],&a[2],false)?,&a[3],a[0]=="wechat-inventory")?;println!("{}",p.display());},
+        "wechat-duplicate-scan"=>{require(a.len()==6,"wechat-duplicate-scan ROOT SOURCE SHA INVENTORY PROJECT")?;let p=wechat::duplicate_scan(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]),Path::new(&a[5]))?;println!("{}",p.display());},
+        "wechat-intent"=>{require(a.len()==5,"wechat-intent ROOT SOURCE SHA PROJECT")?;let p=wechat::intent(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]))?;println!("{}",p.display());},
+        "wechat-create"=>{require(a.len()==7,"wechat-create ROOT SOURCE SHA PROJECT INVENTORY DUPLICATE")?;let p=wechat::create(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]),Path::new(&a[5]),Path::new(&a[6]))?;println!("{}",p.display());},
+        "download"=>{require(a.len()==4,"download ROOT SOURCE REQUEST.json")?;let p=download::download(&source(&a[1],&a[2],true)?,Path::new(&a[3]))?;println!("{}",p.display());},
+        "project-export"=>{require(a.len()==5,"project-export ROOT SOURCE SHA OUTPUT.json")?;let p=verify(&source(&a[1],&a[2],false)?,&a[3])?;project::export(&p,Path::new(&a[4]))?;println!("{}",a[4]);},
+        "project-import"=>{require(a.len()==5,"project-import ROOT SOURCE PARENT_SHA PROJECT.json")?;let p=project::import(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]))?;println!("{}",p.display());},
         "ingest"=>{require(a.len()==5||a.len()==6,"invalid ingest arguments")?;let p=ingest(&source(&a[1],&a[2],true)?,Path::new(&a[3]),&a[4],a.get(5).map(String::as_str).unwrap_or("-"))?;println!("{}",p.display());},
         "verify"|"preview"=>{require(a.len()==4,"invalid arguments")?;let p=verify(&source(&a[1],&a[2],false)?,&a[3])?;if a[0]=="preview"{println!("{}",p.join("preview.html").display())}else{println!("VERIFIED {}",p.display())}},
         "gate"=>{require(a.len()==6,"invalid gate arguments")?;verify(&source(&a[1],&a[2],false)?,&a[3])?;gate(&a[3],Path::new(&a[4]),Path::new(&a[5]))?;},

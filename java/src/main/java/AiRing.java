@@ -10,6 +10,7 @@ import java.util.zip.*;
 public final class AiRing {
     static final int LIMIT = 32 * 1024 * 1024;
     static final String[] NAMES = {"article_clean.html","cover_2400x1020.png","body_1.png","body_2.png","body_3.png","body_4.png"};
+    static final String[] ATTACHMENTS = {"article.md","article_copy_offline.html","cover_editable.html","facts_sources.json"};
     static final String PREVIEW = "<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>AI响铃 · 390px 本地预览</title><style>body{margin:0;background:#eee;font-family:sans-serif}main{width:390px;max-width:100%;margin:auto;background:#fff}img{width:100%;display:block}iframe{width:100%;height:1200px;border:0}p{padding:12px;font-size:13px}</style><main><p>本地预览 · 请检查全文、标题、封面、图序和横向溢出；此页面不是微信读回证据。</p><img src=\"cover_2400x1020.png\" alt=\"封面\"><iframe sandbox=\"\" referrerpolicy=\"no-referrer\" src=\"article_clean.html\" title=\"正文预览\"></iframe></main></html>\n";
     static final String[] GATE = {"viewport=390","title=pass","body=pass","cover=pass","image_order=pass","layout=pass","account=AI响铃","auth=pass","whitelist=pass","duplicate=clear"};
     static void require(boolean ok, String message) throws IOException { if (!ok) throw new IOException(message); }
@@ -34,11 +35,11 @@ public final class AiRing {
     static Map<String,byte[]> unpack(Path archive) throws Exception {
         Map<String,byte[]> out=new HashMap<>();int total=0;
         try(ZipFile z=new ZipFile(archive.toFile(),StandardCharsets.UTF_8)){
-            require(z.size()==NAMES.length,"expected exactly six ZIP members");
+            require(z.size()>=NAMES.length && z.size()<=NAMES.length+ATTACHMENTS.length,"expected six required assets and supported attachments");
             var entries=z.entries();
             while(entries.hasMoreElements()){
                 ZipEntry e=entries.nextElement();String n=e.getName();
-                require(Arrays.asList(NAMES).contains(n)&&!e.isDirectory()&&!out.containsKey(n),"unexpected/duplicate ZIP member");
+                require((Arrays.asList(NAMES).contains(n)||Arrays.asList(ATTACHMENTS).contains(n))&&!e.isDirectory()&&!out.containsKey(n),"unexpected/duplicate ZIP member");
                 require(e.getSize()>=0&&e.getSize()<=LIMIT-total,"uncompressed size limit");
                 byte[] b;try(InputStream in=z.getInputStream(e)){b=read(in,LIMIT-total);}
                 CRC32 crc=new CRC32();crc.update(b);
@@ -46,7 +47,7 @@ public final class AiRing {
                 total+=b.length;out.put(n,b);
             }
         }
-        require(out.size()==NAMES.length,"missing ZIP members");
+        require(out.keySet().containsAll(Arrays.asList(NAMES)),"missing ZIP members");
         for(int i=1;i<NAMES.length;i++) {
             byte[] b=out.get(NAMES[i]);
             require(b.length>=33&&Arrays.equals(Arrays.copyOf(b,8),new byte[]{(byte)137,80,78,71,13,10,26,10}),"invalid PNG signature");
@@ -66,13 +67,18 @@ public final class AiRing {
         return out;
     }
     static String manifest(Map<String,byte[]> content) throws Exception {
-        StringBuilder s=new StringBuilder();for(String n:NAMES)s.append(sha(content.get(n))).append("  ").append(n).append('\n');return s.toString();
+        StringBuilder s=new StringBuilder();for(String n:assetNames(content))s.append(sha(content.get(n))).append("  ").append(n).append('\n');return s.toString();
+    }
+    static List<String> assetNames(Map<String,byte[]> content) {
+        List<String> names=new ArrayList<>(Arrays.asList(NAMES));
+        for(String n:ATTACHMENTS)if(content.containsKey(n))names.add(n);
+        return names;
     }
     static Path verify(Path parent,String hash) throws Exception {
         digest(hash);Path p=dir(parent.resolve(hash),false);Path a=p.resolve("archive.zip");
         require(sha(read(a,LIMIT)).equals(hash),"archive SHA-256 mismatch");
         Map<String,byte[]> out=unpack(a);
-        for(String n:NAMES)require(Arrays.equals(read(p.resolve(n),LIMIT),out.get(n)),"asset mismatch: "+n);
+        for(String n:assetNames(out))require(Arrays.equals(read(p.resolve(n),LIMIT),out.get(n)),"asset mismatch: "+n);
         require(utf8(read(p.resolve("manifest.sha256"),4096)).equals(manifest(out)),"manifest mismatch");
         require(utf8(read(p.resolve("preview.html"),8192)).equals(PREVIEW),"preview mismatch");
         String lineage=utf8(read(p.resolve("parent.txt"),128));
@@ -96,7 +102,7 @@ public final class AiRing {
             }
             stage=Files.createTempDirectory(source,".stage-");put(stage.resolve("archive.zip"),data);
             Map<String,byte[]> out=unpack(stage.resolve("archive.zip"));
-            for(String n:NAMES)put(stage.resolve(n),out.get(n));
+            for(String n:assetNames(out))put(stage.resolve(n),out.get(n));
             put(stage.resolve("manifest.sha256"),manifest(out));put(stage.resolve("parent.txt"),previous+"\n");put(stage.resolve("preview.html"),PREVIEW);
             Files.move(stage,dest);stage=null;return dest;
         }finally{try{cleanup(stage);}finally{Files.delete(lock);}}
@@ -111,6 +117,14 @@ public final class AiRing {
     static void run(String[] a) throws Exception {
         require(a.length>=4,"usage: ingest ROOT SOURCE ZIP SHA [PARENT_SHA] | verify/preview ROOT SOURCE SHA | gate ROOT SOURCE SHA EVIDENCE SCREENSHOT");
         switch(a[0]){
+            case "wechat-check", "wechat-inventory" -> {require(a.length==4,"wechat-check/wechat-inventory ROOT SOURCE SHA");System.out.println(Wechat.check(source(a[1],a[2],false),a[3],a[0].equals("wechat-inventory")));}
+            case "wechat-duplicate-scan" -> {require(a.length==6,"wechat-duplicate-scan ROOT SOURCE SHA INVENTORY PROJECT");System.out.println(Wechat.duplicateScan(source(a[1],a[2],false),a[3],Path.of(a[4]),Path.of(a[5])));}
+            case "wechat-intent" -> {require(a.length==5,"wechat-intent ROOT SOURCE SHA PROJECT");System.out.println(Wechat.intent(source(a[1],a[2],false),a[3],Path.of(a[4])));}
+            case "wechat-create" -> {require(a.length==7,"wechat-create ROOT SOURCE SHA PROJECT INVENTORY DUPLICATE");System.out.println(Wechat.create(source(a[1],a[2],false),a[3],Path.of(a[4]),Path.of(a[5]),Path.of(a[6])));}
+            case "wechat-recover" -> {require(a.length==6,"wechat-recover ROOT SOURCE SHA PROJECT MEDIA_ID");System.out.println(Wechat.recover(source(a[1],a[2],false),a[3],Path.of(a[4]),a[5]));}
+            case "download" -> {require(a.length==4,"download ROOT SOURCE REQUEST.json");System.out.println(Download.download(source(a[1],a[2],true),Path.of(a[3])));}
+            case "project-export" -> {require(a.length==5,"project-export ROOT SOURCE SHA OUTPUT.json");Project.exportProject(verify(source(a[1],a[2],false),a[3]),Path.of(a[4]));System.out.println(a[4]);}
+            case "project-import" -> {require(a.length==5,"project-import ROOT SOURCE PARENT_SHA PROJECT.json");System.out.println(Project.importProject(source(a[1],a[2],false),a[3],Path.of(a[4])));}
             case "ingest" -> {require(a.length==5||a.length==6,"invalid ingest arguments");System.out.println(ingest(source(a[1],a[2],true),Path.of(a[3]),a[4],a.length==6?a[5]:"-"));}
             case "verify","preview" -> {require(a.length==4,"invalid arguments");Path p=verify(source(a[1],a[2],false),a[3]);System.out.println(a[0].equals("preview")?p.resolve("preview.html"):"VERIFIED "+p);}
             case "gate" -> {require(a.length==6,"invalid gate arguments");Path p=verify(source(a[1],a[2],false),a[3]);gate(p,a[3],Path.of(a[4]),Path.of(a[5]));}

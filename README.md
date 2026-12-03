@@ -84,14 +84,16 @@ python3 scripts/manage.py record-published --help
 
 ## 三种独立本地运行版本（2026-12-02）
 
-- [Java](java/README.md)（JDK 17+，无第三方依赖）
+- [Java](java/README.md)（JDK 17+、Maven）
 - [Rust](rust/README.md)（Cargo）
 - [Shell](shell/README.md)（Linux Bash）
 
-统一使用 [运行契约](docs/runtime-contract.md)，源码独立实现收稿、完整性检查、版本保留、390px 本地预览入口和同步前证据校验。现有文章、流程图和历史记录不改动；本版不自动登录、写草稿或公开发布。
+统一使用 [运行契约 v5](docs/runtime-contract-v5.md)，源码独立实现 HTTPS 下载、收稿、完整性检查、版本保留、V2 项目导入导出、390px 本地预览入口、证据校验、微信只读核验和草稿分页清单。现有文章、流程图和历史记录不改动；尚未实现草稿写入/读回，不公开发布。完整版本正在按 [验收清单](docs/completion-plan.md) 补齐。
 
 离线测试入口（先按各版 README 构建）：
 
 ```bash
-python3 tests/smoke.py bash shell/ai-ring.sh --next java -cp java/out AiRing --next rust/target/debug/ai-ring-wechat
+python3 tests/smoke.py bash shell/ai-ring.sh --next java -jar java/target/ai-ring-workflow-0.2.0.jar --next rust/target/debug/ai-ring-wechat
+python3 tests/projects.py
+python3 tests/downloads.py
 ```
