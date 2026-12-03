@@ -104,6 +104,7 @@ fn run(a:Vec<String>)->Result<()>{
         "wechat-duplicate-scan"=>{require(a.len()==6,"wechat-duplicate-scan ROOT SOURCE SHA INVENTORY PROJECT")?;let p=wechat::duplicate_scan(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]),Path::new(&a[5]))?;println!("{}",p.display());},
         "wechat-intent"=>{require(a.len()==5,"wechat-intent ROOT SOURCE SHA PROJECT")?;let p=wechat::intent(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]))?;println!("{}",p.display());},
         "wechat-create"=>{require(a.len()==7,"wechat-create ROOT SOURCE SHA PROJECT INVENTORY DUPLICATE")?;let p=wechat::create(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]),Path::new(&a[5]),Path::new(&a[6]))?;println!("{}",p.display());},
+        "wechat-recover"=>{require(a.len()==6,"wechat-recover ROOT SOURCE SHA PROJECT MEDIA_ID")?;let p=wechat::recover(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]),&a[5])?;println!("{}",p.display());},
         "download"=>{require(a.len()==4,"download ROOT SOURCE REQUEST.json")?;let p=download::download(&source(&a[1],&a[2],true)?,Path::new(&a[3]))?;println!("{}",p.display());},
         "project-export"=>{require(a.len()==5,"project-export ROOT SOURCE SHA OUTPUT.json")?;let p=verify(&source(&a[1],&a[2],false)?,&a[3])?;project::export(&p,Path::new(&a[4]))?;println!("{}",a[4]);},
         "project-import"=>{require(a.len()==5,"project-import ROOT SOURCE PARENT_SHA PROJECT.json")?;let p=project::import(&source(&a[1],&a[2],false)?,&a[3],Path::new(&a[4]))?;println!("{}",p.display());},

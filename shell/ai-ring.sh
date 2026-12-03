@@ -107,6 +107,7 @@ case "$1" in
   wechat-duplicate-scan) [[ "$#" -eq 6 ]] || die 'wechat-duplicate-scan ROOT SOURCE SHA INVENTORY PROJECT'; source_dir "$2" "$3" no; wechat_duplicate_scan "$4" "$5" "$6";;
   wechat-intent) [[ "$#" -eq 5 ]] || die 'wechat-intent ROOT SOURCE SHA PROJECT'; source_dir "$2" "$3" no; wechat_intent "$4" "$5";;
   wechat-create) [[ "$#" -eq 7 ]] || die 'wechat-create ROOT SOURCE SHA PROJECT INVENTORY DUPLICATE'; source_dir "$2" "$3" no; wechat_create "$4" "$5" "$6" "$7";;
+  wechat-recover) [[ "$#" -eq 6 ]] || die 'wechat-recover ROOT SOURCE SHA PROJECT MEDIA_ID'; source_dir "$2" "$3" no; wechat_recover "$4" "$5" "$6";;
   download) [[ "$#" -eq 4 ]] || die 'download ROOT SOURCE REQUEST.json'; source_dir "$2" "$3" yes; download "$4";;
   project-export|project-import) [[ "$#" -eq 5 ]] || die 'invalid project arguments'; source_dir "$2" "$3" no; if [[ "$1" == project-export ]]; then project_export "$4" "$5"; else project_import "$4" "$5"; fi;;
   ingest) [[ "$#" -eq 5 || "$#" -eq 6 ]] || die 'invalid ingest arguments'; source_dir "$2" "$3" yes; previous=-; if [[ "$#" -eq 6 ]]; then previous="$6"; fi; ingest "$4" "$5" "$previous";;
