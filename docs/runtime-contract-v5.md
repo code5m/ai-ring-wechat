@@ -39,3 +39,5 @@
 2026-12-03 已在 AI响铃真实账号执行一次 Java 写入验收：首次创建返回后读回严格内容片段比较失败，未自动重试；随后重新分页发现总数由 49 变为 50，定位新 media_id，并通过 `wechat-recover` 重新 `draft/get`，标题和正文非空校验通过，生成 `recovered-readback-verified` 台账。没有调用发布接口。Rust/Shell 的真实写入仍只完成构建，未再次创建。
 
 2026-12-03 后续补做 Rust 与 Shell 的真实写入。Rust 创建和读回通过；Shell 创建后读回返回令牌错误，重新盘点定位唯一新草稿，再用修复后的恢复命令完成 `draft/get`。Shell 写入前将 `writing` 台账落盘，异常时保留结果待确认状态；恢复另生成 `recovered-readback-verified` 回执。三语言均未调用发布接口。
+
+图文读回使用 `tests/wechat_readback_assets.py`：从微信草稿清单读取正文和图片链接，核对纯文本、四图内容及顺序、封面图像。微信会压缩和缩放图片，因此比较缩放后的平均色差；报告留在私有工作区。2026-12-03 三条真实草稿均通过。Rust 草稿的清单没有返回 `thumb_media_id`，但 `thumb_url` 的图像与原封面匹配。
