@@ -24,6 +24,10 @@
 
 三语言均已用真实 49 条草稿清单和导出的项目 JSON 完成本地交叉验证，结果为 0 个候选，没有触发微信写操作。下一步是把该判定接到账本、上传和单篇写入恢复流程。
 
+## 定时批次入口
+
+`bash shell/wechat-batch.sh ROOT SOURCE SHA PROJECT.json` 使用 `wechat-ledger/.batch.lock` 保证单实例，生成批次事件 JSON，执行一次分页清单并保存回执路径。批次只读，不自动创建或发布；异常会将事件标为 `failed`，下一次运行可依据事件和回执恢复。定时器只应调用此入口，不应直接调用 `draft/add`。
+
 ## 写入前台账
 
 `wechat-intent ROOT SOURCE SHA PROJECT.json` 在 `SOURCE/wechat-ledger/` 创建 `state=pending` 的不可覆盖意图记录，绑定原包 SHA 和标题，且明确 `write_performed=false`、`outcome_unknown=false`。它是后续写入的前置记录，不是微信成功回执；实际上传、`draft/add`、超时恢复和读回尚未接入。
