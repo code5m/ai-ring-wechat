@@ -30,14 +30,16 @@
 
 ## 写入前台账
 
-`wechat-intent ROOT SOURCE SHA PROJECT.json` 在 `SOURCE/wechat-ledger/` 创建 `state=pending` 的不可覆盖意图记录，绑定原包 SHA 和标题，且明确 `write_performed=false`、`outcome_unknown=false`。它是后续写入的前置记录，不是微信成功回执；实际上传、`draft/add`、超时恢复和读回尚未接入。
+`wechat-intent ROOT SOURCE SHA PROJECT.json` 在 `SOURCE/wechat-ledger/` 创建 `state=pending` 的不可覆盖意图记录，绑定原包 SHA 和标题，且明确 `write_performed=false`、`outcome_unknown=false`。它不是微信成功回执。`wechat-create` 会自行建立写入台账，写入异常时按台账和重新盘点结果恢复，不能自动重试创建。
 
 ## 草稿写入
 
-`wechat-create ROOT SOURCE SHA PROJECT.json INVENTORY.json DUPLICATE.json` 强制要求同一 SHA 的分页清单和 `no-exact-match` 判定。Java、Rust、Shell 均已接入封面/正文素材上传、`draft/add` 和 `draft/get` 标题正文读回校验；Shell 通过 ffmpeg 将 PNG 封面转为 JPEG，Java 具备内置 PNG→JPEG 转换，Rust 当前保留原图上传并需在真实账号前补齐同等缩略图转换。创建超时不得自动重试。
+`wechat-create ROOT SOURCE SHA PROJECT.json INVENTORY.json DUPLICATE.json` 强制要求同一 SHA 的分页清单和 `no-exact-match` 判定。Java、Rust、Shell 均已接入封面/正文素材上传、`draft/add` 和 `draft/get` 读回校验；Shell 通过 ffmpeg 将 PNG 封面转为 JPEG，Java 和 Rust 使用内置 PNG→JPEG 转换。创建超时不得自动重试。
 
 2026-12-03 已在 AI响铃真实账号执行一次 Java 写入验收：首次创建返回后读回严格内容片段比较失败，未自动重试；随后重新分页发现总数由 49 变为 50，定位新 media_id，并通过 `wechat-recover` 重新 `draft/get`，标题和正文非空校验通过，生成 `recovered-readback-verified` 台账。没有调用发布接口。Rust/Shell 的真实写入仍只完成构建，未再次创建。
 
 2026-12-03 后续补做 Rust 与 Shell 的真实写入。Rust 创建和读回通过；Shell 创建后读回返回令牌错误，重新盘点定位唯一新草稿，再用修复后的恢复命令完成 `draft/get`。Shell 写入前将 `writing` 台账落盘，异常时保留结果待确认状态；恢复另生成 `recovered-readback-verified` 回执。三语言均未调用发布接口。
 
 图文读回使用 `tests/wechat_readback_assets.py`：从微信草稿清单读取正文和图片链接，核对纯文本、四图内容及顺序、封面图像。微信会压缩和缩放图片，因此比较缩放后的平均色差；报告留在私有工作区。2026-12-03 三条真实草稿均通过。Rust 草稿的清单没有返回 `thumb_media_id`，但 `thumb_url` 的图像与原封面匹配。
+
+Rust 后续修正了写入台账：通过输入校验与鉴权后建立同一条记录；`draft/add` 结果不明时标为 `outcome-unknown`，创建成功后保存 media_id 并标为 `created-readback-pending`，读回通过后更新为 `readback-verified`。已编译并验证失败前置条件不会留下写入台账；修正后未再次创建真实草稿。

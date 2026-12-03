@@ -71,16 +71,55 @@ pub fn duplicate_scan(source:&Path,hash:&str,inventory:&Path,project:&Path)->Res
         let t=article["title"].as_str().unwrap_or("").trim();let u=article["content_source_url"].as_str().unwrap_or("").trim();let reason=if !title.is_empty()&&title==t {if !url.is_empty()&&url==u{"title_and_source_url"}else{"title"}} else if !url.is_empty()&&url==u{"source_url"}else{""};
         if !reason.is_empty(){matches.push(json!({"media_id":item["media_id"],"title":t,"reason":reason}));}
     }}
-    let now=SystemTime::now().duration_since(UNIX_EPOCH)?;let out=json!({"schema":1,"state":if matches.is_empty(){"no-exact-match"}else{"duplicate-candidates"},"sha256":hash,"scanned_inventory":inventory,"matches":matches,"write_performed":false});let folder=dir(dir(source.join("wechat-checks"),true)?.join(hash),true)?;let output=folder.join(format!("duplicate-{}-{}json",now.as_millis(),now.as_nanos()));put(&output,&serde_json::to_vec(&out)?)?;Ok(output)
+    let now=SystemTime::now().duration_since(UNIX_EPOCH)?;let out=json!({"schema":1,"state":if matches.is_empty(){"no-exact-match"}else{"duplicate-candidates"},"sha256":hash,"scanned_inventory":inventory,"matches":matches,"write_performed":false});let folder=dir(dir(source.join("wechat-checks"),true)?.join(hash),true)?;let output=folder.join(format!("duplicate-{}-{}.json",now.as_millis(),now.as_nanos()));put(&output,&serde_json::to_vec(&out)?)?;Ok(output)
 }
 pub fn intent(source:&Path,hash:&str,project:&Path)->Result<PathBuf>{
     verify(source,hash)?;let p:Value=serde_json::from_slice(&read(project,64*1024*1024)?)?;let title=p["title"].as_str().ok_or("WECHAT_DRAFT_INPUT_INVALID")?;require(!title.trim().is_empty(),"WECHAT_DRAFT_INPUT_INVALID")?;let now=SystemTime::now().duration_since(UNIX_EPOCH)?;let out=json!({"schema":1,"state":"pending","sha256":hash,"title":title,"created_at":now.as_millis(),"write_performed":false,"outcome_unknown":false});let folder=dir(source.join("wechat-ledger"),true)?;let f=folder.join(format!("intent-{}-{}.json",now.as_millis(),now.as_nanos()));put(&f,&serde_json::to_vec(&out)?)?;Ok(f)
 }
 pub fn create(source:&Path,hash:&str,project:&Path,inventory:&Path,duplicate:&Path)->Result<PathBuf>{
-    let ledger_dir=dir(source.join("wechat-ledger"),true)?;let pending_path=ledger_dir.join(format!("write-pending-{}.json",SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()));put(&pending_path,&serde_json::to_vec(&json!({"schema":1,"state":"writing","sha256":hash,"write_performed":false,"outcome_unknown":false}))?)?;
-    let version=verify(source,hash)?;let inv:Value=serde_json::from_slice(&read(inventory,32*1024*1024)?)?;let dup:Value=serde_json::from_slice(&read(duplicate,1024*1024)?)?;let p:Value=serde_json::from_slice(&read(project,64*1024*1024)?)?;let now=SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as i64;require(inv["sha256"]==hash&&inv["state"]=="wechat-inventory-read"&&now-inv["checked_at"].as_i64().unwrap_or(0)<=300000&&dup["sha256"]==hash&&dup["state"]=="no-exact-match","WECHAT_WRITE_PREREQUISITES_FAILED")?;
-    let app=env::var("WECHAT_APP_ID").map_err(|_|"WECHAT_ACCOUNT_NOT_CONFIGURED")?;let secret=env::var("WECHAT_APP_SECRET").map_err(|_|"WECHAT_ACCOUNT_NOT_CONFIGURED")?;let client=Client::builder().https_only(true).redirect(Policy::none()).timeout(Duration::from_secs(60)).build()?;let token=request(&client,"stable_token",Some(json!({"grant_type":"client_credential","appid":app,"secret":secret})),"")?["access_token"].as_str().ok_or("WECHAT_TOKEN_INVALID")?.to_owned();let cover_id=upload(&client,"material/add_material",&token,"cover.jpg",cover_jpeg(read(&version.join("cover_2400x1020.png"),LIMIT)?)?,"image/jpeg")?["media_id"].as_str().ok_or("WECHAT_COVER_MEDIA_ID_MISSING")?.to_owned();let mut html=String::from_utf8(read(&version.join("article_clean.html"),LIMIT)?)?;for i in 1..=4{let url=upload(&client,"media/uploadimg",&token,&format!("body_{}.png",i),read(&version.join(format!("body_{}.png",i)),LIMIT)?,"image/png")?["url"].as_str().ok_or("WECHAT_BODY_IMAGE_URL_MISSING")?.to_owned();html=html.replace(&format!("body_{}.png",i),&url);}
-    let payload=json!({"articles":[{"article_type":"news","title":p["title"],"author":p["author"].as_str().unwrap_or("AI响铃"),"digest":p["summary"].as_str().unwrap_or(""),"content":html,"thumb_media_id":cover_id,"need_open_comment":0,"only_fans_can_comment":0}]});let added=request(&client,"draft/add",Some(payload),&token)?;let media=added["media_id"].as_str().ok_or("WECHAT_DRAFT_MEDIA_ID_MISSING")?;let rb=request(&client,"draft/get",Some(json!({"media_id":media})),&token)?;require(rb["news_item"][0]["title"].as_str()==p["title"].as_str(),"WECHAT_DRAFT_READBACK_MISMATCH")?;let now=SystemTime::now().duration_since(UNIX_EPOCH)?;let folder=dir(source.join("wechat-ledger"),true)?;let out=json!({"schema":1,"state":"readback-verified","sha256":hash,"title":p["title"],"media_id":media,"created_at":now.as_millis(),"write_performed":true,"outcome_unknown":false});let f=folder.join(format!("write-{}.json",now.as_millis()));put(&f,&serde_json::to_vec(&out)?)?;Ok(f)
+    let version=verify(source,hash)?;
+    let inv:Value=serde_json::from_slice(&read(inventory,32*1024*1024)?)?;
+    let dup:Value=serde_json::from_slice(&read(duplicate,1024*1024)?)?;
+    let project:Value=serde_json::from_slice(&read(project,64*1024*1024)?)?;
+    let now=SystemTime::now().duration_since(UNIX_EPOCH)?;
+    require(inv["sha256"]==hash&&inv["state"]=="wechat-inventory-read"&&(now.as_millis() as i64)-inv["checked_at"].as_i64().unwrap_or(0)<=300000&&dup["sha256"]==hash&&dup["state"]=="no-exact-match","WECHAT_WRITE_PREREQUISITES_FAILED")?;
+    let title=project["title"].as_str().ok_or("WECHAT_DRAFT_INPUT_INVALID")?;
+    require(!title.trim().is_empty(),"WECHAT_DRAFT_INPUT_INVALID")?;
+    let app=env::var("WECHAT_APP_ID").map_err(|_|"WECHAT_ACCOUNT_NOT_CONFIGURED")?;
+    let secret=env::var("WECHAT_APP_SECRET").map_err(|_|"WECHAT_ACCOUNT_NOT_CONFIGURED")?;
+    let client=Client::builder().https_only(true).redirect(Policy::none()).timeout(Duration::from_secs(60)).build()?;
+    let auth=request(&client,"stable_token",Some(json!({"grant_type":"client_credential","appid":app,"secret":secret})),"")?;
+    let token=auth["access_token"].as_str().ok_or("WECHAT_TOKEN_INVALID")?;
+    require(!token.trim().is_empty()&&token.len()<4096,"WECHAT_TOKEN_INVALID")?;
+    let folder=dir(source.join("wechat-ledger"),true)?;
+    let ledger=folder.join(format!("write-{}-{}.json",now.as_millis(),now.as_nanos()));
+    let mut state=json!({"schema":1,"state":"writing","sha256":hash,"title":title,"created_at":now.as_millis(),"write_performed":false,"outcome_unknown":false});
+    put(&ledger,&serde_json::to_vec(&state)?)?;
+    let cover_id=upload(&client,"material/add_material",token,"cover.jpg",cover_jpeg(read(&version.join("cover_2400x1020.png"),LIMIT)?)?,"image/jpeg")?["media_id"].as_str().ok_or("WECHAT_COVER_MEDIA_ID_MISSING")?.to_owned();
+    let mut html=String::from_utf8(read(&version.join("article_clean.html"),LIMIT)?)?;
+    for i in 1..=4{
+        let url=upload(&client,"media/uploadimg",token,&format!("body_{}.png",i),read(&version.join(format!("body_{}.png",i)),LIMIT)?,"image/png")?["url"].as_str().ok_or("WECHAT_BODY_IMAGE_URL_MISSING")?.to_owned();
+        html=html.replace(&format!("body_{}.png",i),&url);
+    }
+    let payload=json!({"articles":[{"article_type":"news","title":title,"author":project["author"].as_str().unwrap_or("AI响铃"),"digest":project["summary"].as_str().unwrap_or(""),"content":html,"thumb_media_id":cover_id,"need_open_comment":0,"only_fans_can_comment":0}]});
+    let added=match request(&client,"draft/add",Some(payload),token){
+        Ok(value)=>value,
+        Err(error)=>{
+            state["state"]=json!("outcome-unknown");state["outcome_unknown"]=json!(true);
+            fs::write(&ledger,serde_json::to_vec(&state)?)?;
+            return Err(error)
+        }
+    };
+    let media=added["media_id"].as_str().ok_or("WECHAT_DRAFT_MEDIA_ID_MISSING")?;
+    state["state"]=json!("created-readback-pending");state["media_id"]=json!(media);state["write_performed"]=json!(true);
+    fs::write(&ledger,serde_json::to_vec(&state)?)?;
+    let readback=request(&client,"draft/get",Some(json!({"media_id":media})),token)?;
+    let article=&readback["news_item"][0];
+    let content=article["content"].as_str().ok_or("WECHAT_DRAFT_READBACK_MISMATCH")?;
+    require(article["title"].as_str()==Some(title)&&!content.trim().is_empty()&&Regex::new(r"(?is)<img\b")?.find_iter(content).count()==4&&article["thumb_url"].as_str().map(|url|url.starts_with("http://")||url.starts_with("https://")).unwrap_or(false),"WECHAT_DRAFT_READBACK_MISMATCH")?;
+    state["state"]=json!("readback-verified");
+    fs::write(&ledger,serde_json::to_vec(&state)?)?;
+    Ok(ledger)
 }
 pub fn recover(source:&Path,hash:&str,project:&Path,media:&str)->Result<PathBuf>{
     verify(source,hash)?;let p:Value=serde_json::from_slice(&read(project,64*1024*1024)?)?;let app=env::var("WECHAT_APP_ID").map_err(|_|"WECHAT_ACCOUNT_NOT_CONFIGURED")?;let secret=env::var("WECHAT_APP_SECRET").map_err(|_|"WECHAT_ACCOUNT_NOT_CONFIGURED")?;let client=Client::builder().https_only(true).redirect(Policy::none()).timeout(Duration::from_secs(30)).build()?;let token=request(&client,"stable_token",Some(json!({"grant_type":"client_credential","appid":app,"secret":secret})),"")?["access_token"].as_str().ok_or("WECHAT_TOKEN_INVALID")?.to_owned();let rb=request(&client,"draft/get",Some(json!({"media_id":media})),&token)?;require(rb["news_item"][0]["title"].as_str()==p["title"].as_str()&&rb["news_item"][0]["content"].as_str().map(|x|!x.trim().is_empty()).unwrap_or(false),"WECHAT_DRAFT_READBACK_MISMATCH")?;let now=SystemTime::now().duration_since(UNIX_EPOCH)?;let folder=dir(source.join("wechat-ledger"),true)?;let out=json!({"schema":1,"state":"recovered-readback-verified","sha256":hash,"media_id":media,"created_at":now.as_millis(),"write_performed":true});let f=folder.join(format!("recovery-{}.json",now.as_millis()));put(&f,&serde_json::to_vec(&out)?)?;Ok(f)

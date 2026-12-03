@@ -26,7 +26,7 @@
 5. 实际发布后，把正式文章链接与发布时间填回 `article.json`。
 6. 记录真实分享渠道和读者反馈，继续补充下一篇选题。
 
-详细步骤见 [公众号发布流程](docs/publishing-workflow.md)。当前没有连接微信公众号账号或自动发布 API，仓库提交不会自动发布公众号文章。
+详细步骤见 [公众号发布流程](docs/publishing-workflow.md)。三语言命令支持在明确调用时创建微信草稿；仓库提交不会自动创建或发布公众号文章。
 
 ## 内容放在哪里
 
@@ -88,7 +88,7 @@ python3 scripts/manage.py record-published --help
 - [Rust](rust/README.md)（Cargo）
 - [Shell](shell/README.md)（Linux Bash）
 
-统一使用 [运行契约 v5](docs/runtime-contract-v5.md)，源码独立实现 HTTPS 下载、收稿、完整性检查、版本保留、V2 项目导入导出、390px 本地预览入口、证据校验、微信只读核验和草稿分页清单。现有文章、流程图和历史记录不改动；尚未实现草稿写入/读回，不公开发布。完整版本正在按 [验收清单](docs/completion-plan.md) 补齐。
+统一使用 [运行契约 v5](docs/runtime-contract-v5.md)，源码独立实现 HTTPS 下载、收稿、完整性检查、版本保留、V2 项目导入导出、390px 本地预览入口、证据校验、微信草稿分页清单、去重、写入和读回。真实账号验收与剩余外部证据见 [验收清单](docs/completion-plan.md)。命令不执行公开发布。
 
 离线测试入口（先按各版 README 构建）：
 
