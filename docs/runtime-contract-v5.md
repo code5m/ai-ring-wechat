@@ -37,3 +37,5 @@
 `wechat-create ROOT SOURCE SHA PROJECT.json INVENTORY.json DUPLICATE.json` 强制要求同一 SHA 的分页清单和 `no-exact-match` 判定。Java、Rust、Shell 均已接入封面/正文素材上传、`draft/add` 和 `draft/get` 标题正文读回校验；Shell 通过 ffmpeg 将 PNG 封面转为 JPEG，Java 具备内置 PNG→JPEG 转换，Rust 当前保留原图上传并需在真实账号前补齐同等缩略图转换。创建超时不得自动重试。
 
 2026-12-03 已在 AI响铃真实账号执行一次 Java 写入验收：首次创建返回后读回严格内容片段比较失败，未自动重试；随后重新分页发现总数由 49 变为 50，定位新 media_id，并通过 `wechat-recover` 重新 `draft/get`，标题和正文非空校验通过，生成 `recovered-readback-verified` 台账。没有调用发布接口。Rust/Shell 的真实写入仍只完成构建，未再次创建。
+
+2026-12-03 后续补做 Rust 与 Shell 的真实写入。Rust 创建和读回通过；Shell 创建后读回返回令牌错误，重新盘点定位唯一新草稿，再用修复后的恢复命令完成 `draft/get`。Shell 写入前将 `writing` 台账落盘，异常时保留结果待确认状态；恢复另生成 `recovered-readback-verified` 回执。三语言均未调用发布接口。
