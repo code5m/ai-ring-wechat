@@ -115,6 +115,7 @@ public final class AiRing {
         System.out.println("EVIDENCE_VALID_ONLY: external assertions checked; no WeChat write/readback");
     }
     static void run(String[] a) throws Exception {
+        if(a.length==5&&a[0].equals("studio")){Studio.start(source(a[1],a[2],false),a[3],Integer.parseInt(a[4]));return;}
         require(a.length>=4,"usage: ingest ROOT SOURCE ZIP SHA [PARENT_SHA] | verify/preview ROOT SOURCE SHA | gate ROOT SOURCE SHA EVIDENCE SCREENSHOT");
         switch(a[0]){
             case "wechat-check", "wechat-inventory" -> {require(a.length==4,"wechat-check/wechat-inventory ROOT SOURCE SHA");System.out.println(Wechat.check(source(a[1],a[2],false),a[3],a[0].equals("wechat-inventory")));}
