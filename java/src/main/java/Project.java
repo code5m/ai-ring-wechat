@@ -40,8 +40,10 @@ final class Project {
         if(!project.has("showCover"))project.put("showCover",false);
         AiRing.put(output,JSON.writeValueAsBytes(project));
     }
-    static Path importProject(Path source,String parent,Path input) throws Exception {
-        AiRing.verify(source,parent);
+    static Path importProject(Path source,String parent,Path input) throws Exception {return saveProject(source,parent,input,false);}
+    static Path createProject(Path source,Path input) throws Exception {return saveProject(source,"-",input,true);}
+    private static Path saveProject(Path source,String parent,Path input,boolean initial) throws Exception {
+        if(!initial)AiRing.verify(source,parent);
         JsonNode parsed=JSON.readTree(AiRing.read(input,PROJECT_LIMIT));
         AiRing.require(parsed.isObject()&&parsed.path("version").asInt()==2,"expected V2 project");
         ObjectNode project=(ObjectNode)parsed;

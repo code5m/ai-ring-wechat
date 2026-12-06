@@ -39,6 +39,7 @@ final class Wechat {
         try{response=Project.JSON.readTree(bytes);}catch(Exception e){throw new IOException("WECHAT_RESPONSE_INVALID");}
         AiRing.require(response!=null&&response.isObject(),"WECHAT_RESPONSE_INVALID");
         AiRing.require(!response.has("errcode")||response.path("errcode").isIntegralNumber(),"WECHAT_RESPONSE_INVALID");
+        if(response.path("errcode").asLong()==40164){java.util.regex.Matcher ip=java.util.regex.Pattern.compile("(?<![0-9.])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9.])").matcher(response.path("errmsg").asText());throw new IOException("WECHAT_IP_NOT_WHITELISTED"+(ip.find()?":"+ip.group():""));}
         if(response.path("errcode").asLong()!=0)throw new IOException("WECHAT_API_"+response.path("errcode").asLong());
         return response;
     }
